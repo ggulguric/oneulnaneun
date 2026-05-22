@@ -1,0 +1,19 @@
+{
+  "name": "꼬물해달의 오늘 하루",
+  "short_name": "꼬물해달",
+  "description": "해달이 알려주는 오늘의 AI 흐름 리딩",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FDF8F2",
+  "theme_color": "#D99A8F",
+  "orientation": "portrait",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

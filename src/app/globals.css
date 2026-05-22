@@ -1,0 +1,89 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-cream-bg: #fdf8f2;
+  --color-cream-surface: #fffcf7;
+  --color-salmon: #e8a598;
+  --color-salmon-dark: #d99a8f;
+  --color-salmon-soft: #fff0eb;
+  --color-brown-text: #3d3229;
+  --color-brown-muted: #8b7355;
+  --radius-card: 1.5rem;
+  --radius-card-lg: 1.75rem;
+  --radius-btn: 1.25rem;
+  --shadow-soft: 0 4px 24px rgba(61, 50, 41, 0.06);
+  --shadow-button: 0 6px 20px rgba(217, 154, 143, 0.35);
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply min-h-dvh bg-cream-100 text-brown-text antialiased;
+    background-image: radial-gradient(
+      ellipse 100% 60% at 50% -10%,
+      var(--color-salmon-soft) 0%,
+      transparent 50%
+    );
+  }
+}
+
+@layer components {
+  .card-surface {
+    @apply border border-cream-200/80 bg-white;
+    border-radius: var(--radius-card-lg);
+    box-shadow: var(--shadow-soft);
+  }
+
+  .btn-primary {
+    @apply w-full py-4 text-center text-base font-semibold text-white transition-all active:scale-[0.98] disabled:opacity-40;
+    border-radius: var(--radius-btn);
+    background-color: var(--color-salmon-dark);
+    box-shadow: var(--shadow-button);
+  }
+
+  .btn-outline {
+    @apply border-2 border-cream-200 bg-white px-4 py-3.5 text-sm font-medium text-brown-text transition-all;
+    border-radius: var(--radius-card);
+  }
+
+  .btn-outline-selected {
+    border-color: var(--color-salmon-dark);
+    background-color: var(--color-salmon-dark);
+    @apply text-white;
+    box-shadow: var(--shadow-soft);
+  }
+}
+
+@layer utilities {
+  .safe-bottom {
+    padding-bottom: max(1rem, env(safe-area-inset-bottom, 0));
+  }
+
+  @keyframes share-toast {
+    0% {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    12% {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    80% {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+
+  .animate-share-toast {
+    animation: share-toast 2s ease forwards;
+  }
+}
