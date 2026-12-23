@@ -6,7 +6,7 @@ import { SYSTEM_PROMPT } from "@/lib/ai/system-prompt";
 import { calculateDailyScores } from "@/lib/fortune/calculateScores";
 import type { OnboardingData } from "@/lib/onboarding/types";
 
-const MODEL = "claude-sonnet-4-5";
+const MODEL = "claude-sonnet-5-6";
 
 function isValidOnboardingData(body: unknown): body is OnboardingData {
   if (!body || typeof body !== "object") return false;
@@ -57,7 +57,7 @@ export async function POST(request: Request) {
     const client = new Anthropic({ apiKey });
     const message = await client.messages.create({
       model: MODEL,
-      max_tokens: 1024,
+      max_tokens: 4096,
       system: SYSTEM_PROMPT,
       messages: [{ role: "user", content: userPrompt }],
     });
