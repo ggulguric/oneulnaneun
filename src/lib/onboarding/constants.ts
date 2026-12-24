@@ -1,21 +1,6 @@
-import type { BodyState, ScheduleId } from "./types";
+import type { BodyState } from "./types";
 
 export const TOTAL_STEPS = 5;
-
-export const SCHEDULE_OPTIONS: {
-  id: ScheduleId;
-  label: string;
-  icon: string;
-}[] = [
-  { id: "dating", label: "소개팅 / 데이트", icon: "💕" },
-  { id: "interview", label: "면접 / 미팅", icon: "💼" },
-  { id: "decision", label: "중요한 결정", icon: "⭐" },
-  { id: "exercise", label: "운동 / 자기관리", icon: "👟" },
-  { id: "family", label: "가족 / 집안 일", icon: "🏠" },
-  { id: "friends", label: "친구 / 약속", icon: "👯" },
-  { id: "alone", label: "혼자 쉬기", icon: "🛋️" },
-  { id: "other", label: "기타", icon: "✨" },
-];
 
 export const GENDER_OPTIONS = [
   { id: "male" as const, label: "남" },
@@ -37,41 +22,28 @@ export const BODY_STATE_OPTIONS: {
 
 export const CONDITION_LEVELS = [
   {
-    level: 0,
-    title: "0. 완전 무기력",
-    description:
-      "에너지가 거의 없는 날이에요. 쉬어가며 무리하지 않는 게 좋아요.",
-  },
-  {
     level: 1,
     title: "1. 많이 지침",
-    description:
-      "몸과 마음이 무거울 수 있어요. 작은 일 하나에 집중해보세요.",
+    description: "몸과 마음이 무거울 수 있어. 작은 일 하나만 해도 충분해.",
   },
   {
     level: 2,
     title: "2. 약간 다운",
-    description:
-      "조금 지치고, 예민해질 수 있어요. 너무 무리하지 않는 게 좋아요!",
+    description: "조금 지치고 예민할 수 있어. 너무 무리하지 마!",
   },
   {
     level: 3,
     title: "3. 보통",
-    description: "무난한 하루예요. 리듬에 맞춰 천천히 움직이면 좋아요.",
+    description: "무난한 하루야. 네 리듬대로 천천히 가자.",
   },
   {
     level: 4,
     title: "4. 괜찮음",
-    description: "에너지가 올라오는 날! 하고 싶은 일에 도전해보세요.",
+    description: "에너지가 올라오는 날! 하고 싶던 거 해봐.",
   },
   {
     level: 5,
     title: "5. 최고!",
-    description: "활력이 넘치는 날이에요. 중요한 일정에 잘 맞을 거예요!",
+    description: "활력이 넘치네! 중요한 일정에도 딱이야.",
   },
 ];
-
-export const SCHEDULE_LABELS: Record<ScheduleId, string> =
-  Object.fromEntries(
-    SCHEDULE_OPTIONS.map((o) => [o.id, o.label]),
-  ) as Record<ScheduleId, string>;

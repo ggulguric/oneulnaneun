@@ -1,3 +1,5 @@
+import type { ScheduleEvent } from "@/lib/schedule/types";
+
 export type Gender = "male" | "female" | "other";
 
 export type BodyState =
@@ -7,19 +9,9 @@ export type BodyState =
   | "pregnant"
   | "none";
 
-export type ScheduleId =
-  | "dating"
-  | "interview"
-  | "decision"
-  | "exercise"
-  | "family"
-  | "friends"
-  | "alone"
-  | "other";
-
 export type OnboardingData = {
   birthdate: string;
-  schedule: ScheduleId | null;
+  events: ScheduleEvent[];
   gender: Gender | null;
   bodyState: BodyState | null;
   condition: number | null;
@@ -34,7 +26,7 @@ export type ReadingResult = {
 
 export const INITIAL_ONBOARDING_DATA: OnboardingData = {
   birthdate: "",
-  schedule: null,
+  events: [],
   gender: null,
   bodyState: null,
   condition: null,

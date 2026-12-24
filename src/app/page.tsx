@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HomeAccountLinks } from "@/components/HomeAccountLinks";
 import { OnboardingOtter } from "@/components/otter/OnboardingOtter";
 import { ONBOARDING_OTTER_IMAGES } from "@/lib/otter/onboarding-images";
 
@@ -33,15 +34,7 @@ export default function Home() {
         <Link href="/onboarding" className="btn-primary block text-center no-underline">
           오늘의 흐름 시작하기
         </Link>
-        <p className="text-center text-xs text-brown-light">
-          <button type="button" className="underline-offset-2 hover:underline">
-            로그인
-          </button>
-          {" / "}
-          <button type="button" className="underline-offset-2 hover:underline">
-            회원가입
-          </button>
-        </p>
+        <HomeAccountLinks />
       </div>
     </main>
   );

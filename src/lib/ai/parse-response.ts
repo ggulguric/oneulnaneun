@@ -22,6 +22,6 @@ export function parseAiReadingResponse(text: string): Omit<AiReadingResponse, "s
     reading,
     one_line: "",
     tip: "",
-    bubble: bubble.slice(0, 24),
+    bubble: bubble.slice(0, 32),
   };
 }

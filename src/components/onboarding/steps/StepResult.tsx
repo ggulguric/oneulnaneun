@@ -8,7 +8,8 @@ import { ScoreOtterWithBubble } from "@/components/otter/ScoreOtterWithBubble";
 import type { AiReadingResponse } from "@/lib/ai/types";
 import { trackResultPageView, trackShareClick } from "@/lib/analytics/events";
 import { ShareToast } from "@/components/ui/ShareToast";
-import { pickRandomScoreOtter } from "@/lib/otter/score-images";
+import { pickScoreOtterFromSeed } from "@/lib/otter/score-images";
+import { loadReading, type SaveState } from "@/lib/reading-store";
 import { useOnboarding } from "@/context/OnboardingContext";
 
 function getShareUrl(): string {
@@ -25,33 +26,39 @@ export function StepResult() {
   const [error, setError] = useState<string | null>(null);
   const [toastVisible, setToastVisible] = useState(false);
   const [toastKey, setToastKey] = useState(0);
+  const [saveState, setSaveState] = useState<SaveState>("guest");
 
   const fetchReading = useCallback(async () => {
     setLoading(true);
     setError(null);
 
     try {
-      const res = await fetch("/api/reading", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
+      const { reading: result, key, saveState } = await loadReading(data, async () => {
+        const res = await fetch("/api/reading", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        });
+
+        const json = (await res.json()) as {
+          reading?: AiReadingResponse;
+          error?: string;
+        };
+
+        if (!res.ok) {
+          throw new Error(json.error ?? "리딩을 불러오지 못했어요.");
+        }
+
+        if (!json.reading) {
+          throw new Error("응답 형식이 올바르지 않아요.");
+        }
+
+        return json.reading;
       });
 
-      const json = (await res.json()) as {
-        reading?: AiReadingResponse;
-        error?: string;
-      };
-
-      if (!res.ok) {
-        throw new Error(json.error ?? "리딩을 불러오지 못했어요.");
-      }
-
-      if (!json.reading) {
-        throw new Error("응답 형식이 올바르지 않아요.");
-      }
-
-      setReading(json.reading);
-      setOtterImageSrc(pickRandomScoreOtter(json.reading.scores.전체));
+      setReading(result);
+      setSaveState(saveState);
+      setOtterImageSrc(pickScoreOtterFromSeed(result.scores.전체, key));
       trackResultPageView();
     } catch (err) {
       setError(err instanceof Error ? err.message : "알 수 없는 오류가 발생했어요.");
@@ -159,11 +166,17 @@ export function StepResult() {
         )}
 
         <ReadingScoresPanel scores={reading.scores} />
+
+        <p className="text-center text-xs text-brown-light">
+          {saveState === "saved" && "이 풀이는 내 기록에 저장돼요. 기록보기에서 삭제할 수 있어요."}
+          {saveState === "failed" && "이번 풀이는 기록에 저장하지 못했어요."}
+          {saveState === "guest" && "로그인하면 풀이가 기록에 저장돼요."}
+        </p>
       </article>
 
       <nav className="grid grid-cols-4 gap-2 border-t border-cream-200 pt-4 safe-bottom">
         <NavItem icon="🔄" label="다시하기" onClick={handleRedo} />
-        <NavItem icon="📖" label="기록보기" disabled />
+        <NavItem icon="📖" label="기록보기" onClick={() => router.push("/history")} />
         <NavItem
           icon="📤"
           label="공유하기"

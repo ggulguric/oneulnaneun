@@ -5,6 +5,7 @@ import { parseAiReadingResponse } from "@/lib/ai/parse-response";
 import { SYSTEM_PROMPT } from "@/lib/ai/system-prompt";
 import { calculateDailyScores } from "@/lib/fortune/calculateScores";
 import type { OnboardingData } from "@/lib/onboarding/types";
+import { isCategoryId, MAX_EVENTS } from "@/lib/schedule/types";
 
 const MODEL = "claude-sonnet-5-6";
 
@@ -14,10 +15,16 @@ function isValidOnboardingData(body: unknown): body is OnboardingData {
   return (
     typeof d.birthdate === "string" &&
     d.birthdate.length > 0 &&
-    d.schedule !== null &&
+    Array.isArray(d.events) &&
+    d.events.length <= MAX_EVENTS &&
+    d.events.every(
+      (e) => typeof e?.title === "string" && typeof e.time === "string" && isCategoryId(e.category),
+    ) &&
     d.gender !== null &&
     d.condition !== null &&
-    typeof d.condition === "number"
+    typeof d.condition === "number" &&
+    d.condition >= 1 &&
+    d.condition <= 5
   );
 }
 
@@ -51,7 +58,8 @@ export async function POST(request: Request) {
     );
   }
 
-  const userPrompt = buildUserPrompt(body);
+  const scores = calculateDailyScores(body.birthdate);
+  const userPrompt = buildUserPrompt(body, scores);
 
   try {
     const client = new Anthropic({ apiKey });
@@ -68,7 +76,6 @@ export async function POST(request: Request) {
     }
 
     const parsed = parseAiReadingResponse(textBlock.text);
-    const scores = calculateDailyScores(body.birthdate);
 
     const reading = { ...parsed, scores };
 

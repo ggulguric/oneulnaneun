@@ -11,7 +11,7 @@ import { ONBOARDING_OTTER_IMAGES } from "@/lib/otter/onboarding-images";
 import type { BodyState, Gender } from "@/lib/onboarding/types";
 
 export function StepGender() {
-  const { data, updateData } = useOnboarding();
+  const { data, updateData, profileLocked } = useOnboarding();
 
   const selectGender = (gender: Gender) => {
     updateData({
@@ -24,9 +24,9 @@ export function StepGender() {
 
   return (
     <div className="relative flex flex-1 flex-col pb-28">
-      <StepTitle>성별을 선택해줘!</StepTitle>
+      <StepTitle>{profileLocked ? "오늘 몸 상태는 어때?" : "성별을 선택해줘!"}</StepTitle>
 
-      <div className="mb-8 flex rounded-card-lg border border-cream-200 bg-white p-1 shadow-soft">
+      {!profileLocked && <div className="mb-8 flex rounded-card-lg border border-cream-200 bg-white p-1 shadow-soft">
         {GENDER_OPTIONS.map((option) => {
           const selected = data.gender === option.id;
           return (
@@ -44,13 +44,15 @@ export function StepGender() {
             </button>
           );
         })}
-      </div>
+      </div>}
 
       {data.gender === "female" && (
         <>
-          <p className="mb-4 text-sm font-medium text-brown-muted">
-            현재 몸 상태는 어때? <span className="text-brown-light">(여성만)</span>
-          </p>
+          {!profileLocked && (
+            <p className="mb-4 text-sm font-medium text-brown-muted">
+              현재 몸 상태는 어때? <span className="text-brown-light">(여성만)</span>
+            </p>
+          )}
           <div className="flex flex-col gap-2.5">
             {BODY_STATE_OPTIONS.map((option) => {
               const selected = data.bodyState === option.id;
