@@ -1,5 +1,6 @@
 "use client";
 
+import { ScheduleClassificationTest } from "@/components/onboarding/ScheduleClassificationTest";
 import { StepTitle } from "@/components/onboarding/StepTitle";
 import { OnboardingOtterCorner } from "@/components/otter/OnboardingOtter";
 import { useOnboarding } from "@/context/OnboardingContext";
@@ -66,6 +67,8 @@ export function StepSchedule() {
       </div>
 
       <p className="mt-3 text-center text-xs text-brown-light">일정이 없으면 그냥 다음을 눌러줘.</p>
+
+      {process.env.NODE_ENV === "development" && <ScheduleClassificationTest />}
 
       <OnboardingOtterCorner src={ONBOARDING_OTTER_IMAGES.step2} />
     </div>
