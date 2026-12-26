@@ -17,8 +17,11 @@ export default function LoginPage() {
     if (new URLSearchParams(window.location.search).get("mode") === "signup") {
       setMode("signup");
     }
+    if (new URLSearchParams(window.location.search).has("oauth_error")) {
+      setMessage("소셜 로그인에 실패했어요. 다시 시도해 주세요.");
+    }
     supabase.auth.getUser().then(({ data }) => {
-      setUserEmail(data.user?.email ?? "");
+      setUserEmail(data.user ? (data.user.email || "소셜 계정") : "");
     });
   }, [supabase]);
 
@@ -60,6 +63,23 @@ export default function LoginPage() {
     }
   }
 
+  async function socialLogin(provider: "google" | "kakao") {
+    setLoading(true);
+    setMessage("");
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: {
+          redirectTo: window.location.origin + "/auth/callback"
+        }
+      });
+      if (error) throw error;
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "다시 시도해 주세요.");
+      setLoading(false);
+    }
+  }
+
   async function logout() {
     const { error } = await supabase.auth.signOut();
     if (error) {
@@ -93,6 +113,29 @@ export default function LoginPage() {
           <>
             <p className="mt-3 text-center text-sm">
               나를 더 잘 아는 오늘의 운세
+            </p>
+
+            <div className="mt-6 space-y-3">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => socialLogin("google")}
+                className="w-full rounded-xl border bg-white p-3 font-medium disabled:opacity-50"
+              >
+                Google로 계속하기
+              </button>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => socialLogin("kakao")}
+                className="w-full rounded-xl bg-[#FEE500] p-3 font-medium text-[#392020] disabled:opacity-50"
+              >
+                카카오로 계속하기
+              </button>
+            </div>
+
+            <p className="mt-5 text-center text-xs text-gray-400">
+              또는 이메일로 로그인
             </p>
 
             <form onSubmit={submit} className="mt-6 space-y-3">
