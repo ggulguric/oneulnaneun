@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
@@ -149,6 +150,59 @@ export async function POST(request: Request) {
         : [],
     };
 
+    const cacheUserId = auth.user.id;
+
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Seoul",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(new Date());
+
+    const part = (name: string) =>
+      parts.find(item => item.type === name)?.value ?? "";
+
+    const readingDate = [
+      part("year"), part("month"), part("day")
+    ].join("-");
+
+    const inputKey = createHash("sha256")
+      .update(JSON.stringify({
+        version: "mobile-v1",
+        user: cacheUserId,
+        date: readingDate,
+        birthdate: body.birthdate,
+        gender: body.gender,
+        condition: body.condition,
+        bodyState: body.bodyState,
+        events: body.events.map(e =>
+          JSON.stringify([e.category, e.time])
+        ).sort(),
+        context,
+      }))
+      .digest("hex");
+
+    const findReading = () => supabase
+      .from("readings")
+      .select("reading")
+      .eq("user_id", cacheUserId)
+      .eq("input_key", inputKey)
+      .maybeSingle();
+
+    const existing = await findReading();
+
+    if (existing.error) {
+      throw new Error("Reading lookup failed");
+    }
+
+    if (existing.data) {
+      return NextResponse.json({
+        reading: existing.data.reading,
+        cached: true,
+        saved: true,
+      });
+    }
+
     const prompt = buildUserPrompt(body, scores) +
       "\n\n[사용자 배경 참고 데이터]\n" +
       JSON.stringify(context);
@@ -172,8 +226,35 @@ export async function POST(request: Request) {
 
     const parsed = parseAiReadingResponse(block.text);
 
+    const reading = { ...parsed, scores };
+
+    const { error: saveError } = await supabase
+      .from("readings")
+      .insert({
+        user_id: cacheUserId,
+        reading_date: readingDate,
+        input_key: inputKey,
+        schedule: [...new Set(body.events.map(e => e.category))]
+          .join(",") || null,
+        reading,
+      });
+
+    if (saveError?.code === "23505") {
+      const first = await findReading();
+
+      if (first.data) {
+        return NextResponse.json({
+          reading: first.data.reading,
+          cached: true,
+          saved: true,
+        });
+      }
+    }
+
     return NextResponse.json({
-      reading: { ...parsed, scores },
+      reading,
+      cached: false,
+      saved: !saveError,
     });
   } catch {
     return NextResponse.json(
