@@ -188,7 +188,7 @@ export async function POST(request: Request) {
         return await drawDailyOtter({
           userId: cacheUserId,
           date: readingDate,
-          categories: body.events.map(e => e.category),
+          categories: body.events.map(e => e.category).filter(isCategoryId),
           condition: input.condition,
         });
       } catch {
