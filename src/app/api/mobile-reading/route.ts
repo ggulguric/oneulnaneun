@@ -1,3 +1,4 @@
+import { drawDailyOtter } from "@/lib/otter/daily-draw";
 import { createHash } from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
 import { NextResponse } from "next/server";
@@ -182,6 +183,20 @@ export async function POST(request: Request) {
       }))
       .digest("hex");
 
+    const getDailyOtter = async () => {
+      try {
+        return await drawDailyOtter({
+          userId: cacheUserId,
+          date: readingDate,
+          categories: body.events.map(e => e.category),
+          condition: input.condition,
+        });
+      } catch {
+        console.warn("[mobile-reading] Otter draw failed");
+        return null;
+      }
+    };
+
     const findReading = () => supabase
       .from("readings")
       .select("reading")
@@ -192,14 +207,15 @@ export async function POST(request: Request) {
     const existing = await findReading();
 
     if (existing.error) {
-      throw new Error("Reading lookup failed");
+      console.warn("[mobile-reading] lookup failed", existing.error.code);
     }
 
-    if (existing.data) {
+    if (!existing.error && existing.data) {
       return NextResponse.json({
         reading: existing.data.reading,
         cached: true,
         saved: true,
+          otter: await getDailyOtter(),
       });
     }
 
@@ -247,6 +263,7 @@ export async function POST(request: Request) {
           reading: first.data.reading,
           cached: true,
           saved: true,
+          otter: await getDailyOtter(),
         });
       }
     }
@@ -255,6 +272,7 @@ export async function POST(request: Request) {
       reading,
       cached: false,
       saved: !saveError,
+      otter: await getDailyOtter(),
     });
   } catch {
     return NextResponse.json(
