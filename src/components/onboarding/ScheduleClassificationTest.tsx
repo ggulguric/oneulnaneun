@@ -91,9 +91,19 @@ export function ScheduleClassificationTest() {
       }
 
       try {
+        const { data: sessionData } =
+          await supabase.auth.getSession();
+
+        const token = sessionData.session?.access_token;
+
+        if (!token) throw new Error("Login required");
+
         const response = await fetch("/api/classify", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + token,
+          },
           body: JSON.stringify({ title: text }),
         });
 

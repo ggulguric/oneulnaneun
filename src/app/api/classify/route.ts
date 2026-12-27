@@ -1,3 +1,4 @@
+import { createClient } from "@supabase/supabase-js";
 import Anthropic from "@anthropic-ai/sdk";
 import { NextResponse } from "next/server";
 import { classifyTitle, type Classification } from "@/lib/schedule/classify";
@@ -26,6 +27,37 @@ async function askAi(title: string): Promise<Classification> {
 }
 
 export async function POST(request: Request) {
+  const token = request.headers.get("authorization")
+    ?.match(/^Bearer (.+)$/i)?.[1];
+
+  if (!token) {
+    return NextResponse.json(
+      { error: "로그인이 필요합니다." },
+      { status: 401 }
+    );
+  }
+
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+    {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      },
+    }
+  );
+
+  const { data: auth, error: authError } =
+    await supabase.auth.getUser(token);
+
+  if (authError || !auth.user) {
+    return NextResponse.json(
+      { error: "로그인을 다시 해 주세요." },
+      { status: 401 }
+    );
+  }
+
   const body = (await request.json().catch(() => null)) as { title?: unknown } | null;
   const title = typeof body?.title === "string" ? body.title.trim().slice(0, MAX_TITLE) : "";
   if (!title) return NextResponse.json({ error: "일정 제목이 필요합니다." }, { status: 400 });
