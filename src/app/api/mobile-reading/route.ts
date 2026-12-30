@@ -230,7 +230,7 @@ export async function POST(request: Request) {
     const message = await client.messages.create({
       model: MODEL,
       max_tokens: 4096,
-      system: SYSTEM_PROMPT + PERSONALIZATION,
+      system: SYSTEM_PROMPT + PERSONALIZATION + "\n[본문 가독성 개선 원칙]\n기존 해석의 분량과 깊이, 개인화 수준을 유지한다.\n한 문장에 하나의 중심 생각만 전달한다.\n여러 조건과 수식어를 한 문장에 몰아넣지 않는다.\n짧은 문장과 중간 길이 문장을 자연스럽게 섞는다.\n앞뒤 문장의 의미가 자연스럽게 이어지도록 작성한다.\n한 문단에서는 하나의 중심 주제에 집중한다.\n추상적인 표현이나 비유를 과도하게 사용하지 않는다.\n일상에서 사용하는 쉽고 명확한 단어를 선택한다.\n뻔한 조언과 반복적인 표현을 피한다.\n친구가 이야기하듯 편안하지만 통찰력 있게 전달한다.\n기존 JSON 응답 형식과 다른 지시 사항은 그대로 유지한다.\n",
       messages: [{ role: "user", content: prompt }],
     });
 
