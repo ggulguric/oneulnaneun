@@ -42,13 +42,13 @@ export async function POST(request: Request) {
 
     const {data: record,error: readError}=await db.from("readings")
       .select("id,reading_date,schedule,reading").eq("user_id",userId).eq("id",body.readingId).maybeSingle();
-    if(readError) throw new Error("Reading lookup failed");
+    if(readError) throw new Error("READ_" + readError.code);
     if(!record || typeof record.reading?.reading!=="string") return json({error:"저장된 오늘의 흐름이 필요해."},404);
 
     const { data: hold,error: holdError } = await db.rpc("oneul_reserve_followup",{
       p_user_id:userId,p_request_id:requestId,p_reading_id:body.readingId,p_question:question
     });
-    if(holdError || !hold) throw new Error("Reserve failed");
+    if(holdError || !hold) throw new Error("RESERVE_" + (holdError?.code || "UNKNOWN"));
     if(hold.state==="completed") return json({answer:hold.answer,balance:hold.balance,requestId});
     if(hold.state==="pending") return json({pending:true},202);
     if(hold.state==="insufficient") return json({error:"조개가 10개 이상 있어야 물어볼 수 있어.",balance:hold.balance,definitive:true},409);
@@ -74,7 +74,11 @@ export async function POST(request: Request) {
     reserved=false;
     if(done.state!=="completed" || !done.answer) return json({error:"응답 시간이 지나 조개를 사용하지 않았어.",definitive:true},409);
     return json({answer:done.answer,balance:done.balance,requestId});
-  } catch {
+  } catch (error) {
+    const raw = error instanceof Error ? error.message : "";
+    const diagnostic = /^(READ|RESERVE)_[A-Z0-9_]+$/.test(raw)
+      ? raw : "UNEXPECTED";
+    console.error("[mobile-followup]", diagnostic);
     // If the save succeeded but its acknowledgement was lost, finishing with null
     // returns the already completed answer rather than undoing it or charging twice.
     if(reserved && userId && requestId) {
@@ -86,6 +90,6 @@ export async function POST(request: Request) {
         if(!error && data?.state==="failed") return json({error:"답변을 만들지 못했어. 조개는 사용되지 않았어.",definitive:true,balance:data.balance},502);
       } catch { /* retry same ID to recover state */ }
     }
-    return json({error:"연결 상태를 확인 중이야. 같은 질문으로 다시 시도해 줘."},503);
+    return json({error:"연결 오류: " + diagnostic},503);
   }
 }
