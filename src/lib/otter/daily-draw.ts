@@ -100,11 +100,32 @@ export async function drawDailyOtter(input: {
           !card.season_months.includes(month)
         ) return false;
 
-        return isEligibleCard(card.id, input);
+        return true;
       });
 
     if (candidates.length > 0) {
-      cardId = candidates[randomInt(candidates.length)].id;
+      const scores = (input.scores ?? {}) as Record<string, number>;
+      const has = (...keys: string[]) =>
+        keys.some(key => input.categories.includes(key));
+
+      const specialMatches: Record<string, boolean> = {
+        "surf": (scores["전체"] ?? 0) >= 85,
+        "scream": has("work", "interview"),
+        "moon-swim": has("rest") || input.condition <= 2,
+        "starry-night": has("rest"),
+        "venus": (scores["재물일"] ?? scores["재물"] ?? 0) >= 85,
+        "napoleon": has("work", "study", "interview"),
+        "pearl": has("dating"),
+      };
+
+      const weighted = candidates.flatMap(card => {
+        const matched = card.rank === "R"
+          ? isEligibleCard(card.id, input)
+          : specialMatches[card.id] === true;
+        return matched ? [card, card] : [card];
+      });
+
+      cardId = weighted[randomInt(weighted.length)].id;
     } else {
       rank = "N";
     }
