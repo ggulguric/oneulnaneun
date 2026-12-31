@@ -1,3 +1,4 @@
+import { isEligibleCard } from "./card-eligibility";
 import { randomInt } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
@@ -14,6 +15,7 @@ export async function drawDailyOtter(input: {
   date: string;
   categories: string[];
   condition: number;
+  scores?: unknown;
 }) {
   const secret = process.env.SUPABASE_SECRET_KEY;
 
@@ -98,17 +100,7 @@ export async function drawDailyOtter(input: {
           !card.season_months.includes(month)
         ) return false;
 
-        if (card.id === "flower") {
-          return input.categories.includes("dating") ||
-            input.categories.includes("social");
-        }
-
-        if (card.id === "hot-spring") {
-          return input.categories.includes("rest") ||
-            input.condition <= 2;
-        }
-
-        return true;
+        return isEligibleCard(card.id, input);
       });
 
     if (candidates.length > 0) {

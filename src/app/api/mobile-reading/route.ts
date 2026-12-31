@@ -190,6 +190,7 @@ export async function POST(request: Request) {
           date: readingDate,
           categories: body.events.map(e => e.category).filter(isCategoryId),
           condition: input.condition,
+          scores,
         });
       } catch {
         console.warn("[mobile-reading] Otter draw failed");
