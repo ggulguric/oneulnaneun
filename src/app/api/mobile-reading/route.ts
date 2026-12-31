@@ -1,5 +1,5 @@
 import { drawDailyOtter } from "@/lib/otter/daily-draw";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
@@ -198,27 +198,113 @@ export async function POST(request: Request) {
       }
     };
 
+
+    const secret = process.env.SUPABASE_SECRET_KEY ||
+      process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+    if (!secret) throw new Error("Server key missing");
+
+    const db = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      secret,
+      { auth: { persistSession: false, autoRefreshToken: false } }
+    );
+
     const findReading = () => supabase
       .from("readings")
-      .select("reading")
+      .select("id,reading")
       .eq("user_id", cacheUserId)
       .eq("input_key", inputKey)
       .maybeSingle();
 
-    const existing = await findReading();
-
-    if (existing.error) {
-      console.warn("[mobile-reading] lookup failed", existing.error.code);
+    async function getRemaining() {
+      const { data, error } =
+        await supabase.rpc("oneul_reading_remaining");
+      return !error && typeof data === "number" ? data : null;
     }
 
-    if (!existing.error && existing.data) {
+    async function savedResponse(
+      record: { id: unknown; reading: unknown },
+      cached: boolean,
+      firstReading = false
+    ) {
+      let otter = null;
+
+      if (firstReading) {
+        otter = await getDailyOtter();
+      } else {
+        try {
+          const { data } = await db.from("otter_daily_draws")
+            .select("rank,card_id")
+            .eq("user_id", cacheUserId)
+            .eq("draw_date", readingDate)
+            .maybeSingle();
+
+          if (data) {
+            otter = {
+              rank: data.rank,
+              cardId: data.card_id,
+              newlyDiscovered: false,
+            };
+          }
+        } catch {
+          console.warn("[mobile-reading] Existing card lookup failed");
+        }
+      }
+
       return NextResponse.json({
-        reading: existing.data.reading,
-        cached: true,
+        reading: record.reading,
+        readingId: String(record.id),
+        cached,
         saved: true,
-          otter: await getDailyOtter(),
+        remaining: await getRemaining(),
+        otter,
       });
     }
+
+    const existing = await findReading();
+    if (existing.error) throw new Error("Reading lookup failed");
+
+    if (existing.data) {
+      return await savedResponse(existing.data, true);
+    }
+
+    const requestId = randomUUID();
+
+    const reservation = {
+      p_user_id: cacheUserId,
+      p_day: readingDate,
+      p_request_id: requestId,
+    };
+
+    const { data: hold, error: holdError } = await db.rpc(
+      "oneul_reserve_reading", reservation
+    );
+
+    if (holdError) throw new Error("Quota check failed");
+
+    if (hold === "limit") {
+      return NextResponse.json({
+        error: "오늘은 새로 보기를 모두 사용했어. 내일 다시 만나!",
+        remaining: 0,
+      }, { status: 429 });
+    }
+
+    if (hold !== "reserved") {
+      return NextResponse.json({
+        error: "잠시 후 다시 시도해 줘.",
+      }, { status: 409 });
+    }
+
+    try {
+      const retry = await findReading();
+      if (retry.error) throw new Error("Reading lookup failed");
+      if (retry.data) return await savedResponse(retry.data, true);
+
+      const before = await getRemaining();
+      if (before === null || before < 1) {
+        throw new Error("Quota unavailable");
+      }
 
     const prompt = buildUserPrompt(body, scores) +
       "\n\n[사용자 배경 참고 데이터]\n" +
@@ -226,6 +312,8 @@ export async function POST(request: Request) {
 
     const client = new Anthropic({
       apiKey: process.env.ANTHROPIC_API_KEY,
+      timeout: 60000,
+      maxRetries: 0,
     });
 
     const message = await client.messages.create({
@@ -245,36 +333,51 @@ export async function POST(request: Request) {
 
     const reading = { ...parsed, scores };
 
-    const { error: saveError } = await supabase
-      .from("readings")
-      .insert({
-        user_id: cacheUserId,
-        reading_date: readingDate,
-        input_key: inputKey,
-        schedule: [...new Set(body.events.map(e => e.category))]
-          .join(",") || null,
-        reading,
-      });
 
-    if (saveError?.code === "23505") {
-      const first = await findReading();
-
-      if (first.data) {
+      if (new Date(Date.now() + 9 * 3600000)
+          .toISOString().slice(0, 10) !== readingDate) {
         return NextResponse.json({
-          reading: first.data.reading,
-          cached: true,
-          saved: true,
-          otter: await getDailyOtter(),
-        });
+          error: "새로운 하루가 시작됐어. 다시 확인해 줘.",
+        }, { status: 409 });
+      }
+
+      const { data: saved, error: saveError } = await supabase
+        .from("readings")
+        .insert({
+          user_id: cacheUserId,
+          reading_date: readingDate,
+          input_key: inputKey,
+          schedule: [...new Set(body.events.map(e => e.category))]
+            .join(",") || null,
+          reading,
+        })
+        .select("id,reading")
+        .single();
+
+      if (saveError || !saved) {
+        const first = await findReading();
+        if (first.data) return await savedResponse(first.data, true);
+
+        if (saveError?.message?.includes("ONEUL_DAILY_LIMIT")) {
+          return NextResponse.json({
+            error: "오늘의 재해석 기회를 모두 사용했어.",
+            remaining: 0,
+          }, { status: 429 });
+        }
+
+        throw new Error("Reading save failed");
+      }
+
+      return await savedResponse(saved, false, before === 2);
+
+    } finally {
+      try {
+        await db.rpc("oneul_release_reading", reservation);
+      } catch {
+        console.warn("[mobile-reading] Reservation release failed");
       }
     }
 
-    return NextResponse.json({
-      reading,
-      cached: false,
-      saved: !saveError,
-      otter: await getDailyOtter(),
-    });
   } catch {
     return NextResponse.json(
       { error: "운세를 생성하지 못했어요. 다시 시도해 주세요." },
